@@ -64,7 +64,7 @@
     return 0;
   }
 
-  function bloquerCasesObjets(grille, calques, ctx, largeur, hauteur, taillePet, position) {
+  function bloquerCasesObjets(grille, calques, ctx, largeur, hauteur, taillePet, position, casesContact) {
     calques.filter(function(calque) {
       return calque.img.dataset.collision === "true";
     }).forEach(function(calque) {
@@ -72,8 +72,10 @@
       ctx.drawImage(calque.img, 0, 0, largeur, hauteur);
       const pixels = ctx.getImageData(0, 0, largeur, hauteur).data;
       const rayon = Math.ceil(taillePet / 2);
+      const cellulesContact = casesContact[calque.img.dataset.interaction];
       grille.forEach(function(ligne, indexLigne) {
         ligne.forEach(function(bloquee, indexColonne) {
+          if (cellulesContact && cellulesContact.has(indexColonne + "," + indexLigne)) return;
           if (bloquee) return;
           const pied = position({ colonne: indexColonne, ligne: indexLigne });
           const gauche = Math.max(0, Math.floor(pied.x - rayon));
@@ -136,6 +138,7 @@
       throw new Error("La grille du pet est invalide ou l'image de la chambre est indisponible.");
     }
 
+    fond.draggable = false;
     const grille = grilleConfig.bloquees.map(function(ligne) {
       return Array.from(ligne, function(caseGrille) { return caseGrille === "#"; });
     });
@@ -145,6 +148,7 @@
     const matrice = matricePerspective(coins);
     const toile = document.createElement("canvas");
     const ctx = toile.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
     const canvasObjets = document.createElement("canvas");
     const ctxObjets = canvasObjets.getContext("2d", { willReadFrequently: true });
     const largeur = fond.naturalWidth;
@@ -155,6 +159,9 @@
     canvasObjets.width = largeur;
     canvasObjets.height = hauteur;
     zoneObjets.appendChild(toile);
+    const zoneSaisiePet = document.createElement("div");
+    zoneSaisiePet.id = "pet-zone-glisser";
+    zoneObjets.appendChild(zoneSaisiePet);
     const bulleInfo = document.createElement("div");
     bulleInfo.id = "pet-info-bulle";
     bulleInfo.className = "pet-info-bulle cache";
@@ -172,6 +179,7 @@
     zoneObjets.appendChild(bulleInfo);
 
     const calques = Array.from(zoneObjets.querySelectorAll("img")).map(function(img, ordre) {
+      img.draggable = false;
       return {
         img: img,
         ordre: ordre,
@@ -197,8 +205,6 @@
       return positions.get(cle);
     }
 
-    bloquerCasesObjets(grille, calques, ctxObjets, largeur, hauteur, taille, position);
-
     function cellulesProches(interaction) {
       const calque = calques.find(function(element) {
         return element.img.dataset.interaction === interaction;
@@ -220,20 +226,37 @@
       }
       if (droite < gauche) return [];
 
-      const rayon = taille * 1.1;
-      const cases = [];
+      const centreX = (gauche + droite) / 2;
+      const centreY = (haut + bas) / 2;
+      let meilleureCase = null;
+      let meilleureDistance = Infinity;
       grille.forEach(function(ligne, indexLigne) {
         ligne.forEach(function(bloquee, indexColonne) {
           if (bloquee) return;
           const point = position({ colonne: indexColonne, ligne: indexLigne });
-          const dx = Math.max(gauche - point.x, 0, point.x - droite);
-          const dy = Math.max(haut - point.y, 0, point.y - bas);
-          if (Math.hypot(dx, dy) <= rayon) {
-            cases.push({ colonne: indexColonne, ligne: indexLigne });
+          const petGauche = Math.round(point.x - taille / 2);
+          const petHaut = Math.round(point.y - taille + 3);
+          const debutX = Math.max(gauche, petGauche);
+          const finX = Math.min(droite, petGauche + taille - 1);
+          const debutY = Math.max(haut, petHaut);
+          const finY = Math.min(bas, petHaut + taille - 1);
+          for (let y = debutY; y <= finY; y++) {
+            for (let x = debutX; x <= finX; x++) {
+              if (pixels[(y * largeur + x) * 4 + 3] > 10) {
+                const dx = point.x - centreX;
+                const dy = point.y - taille / 2 + 3 - centreY;
+                const distance = dx * dx + dy * dy;
+                if (distance < meilleureDistance) {
+                  meilleureCase = { colonne: indexColonne, ligne: indexLigne };
+                  meilleureDistance = distance;
+                }
+                return;
+              }
+            }
           }
         });
       });
-      return cases;
+      return meilleureCase ? [meilleureCase] : [];
     }
 
     function pixelOpaqueObjet(img, clientX, clientY) {
@@ -248,6 +271,11 @@
 
     const casesLit = cellulesProches("lit-pet");
     const casesGamelle = cellulesProches("gamelle");
+    const casesContact = {
+      "lit-pet": new Set(casesLit.map(function(c) { return c.colonne + "," + c.ligne; })),
+      "gamelle": new Set(casesGamelle.map(function(c) { return c.colonne + "," + c.ligne; }))
+    };
+    bloquerCasesObjets(grille, calques, ctxObjets, largeur, hauteur, taille, position, casesContact);
     const casesLibres = [];
     grille.forEach(function(ligne, indexLigne) {
       ligne.forEach(function(bloquee, indexColonne) {
@@ -255,6 +283,25 @@
       });
     });
     if (!casesLibres.length) throw new Error("La grille du pet ne contient aucune case libre.");
+
+    function cellulePlusProche(xPet, yPet) {
+      let meilleureCase = casesLibres[0];
+      const pointInitial = position(meilleureCase);
+      let dx = pointInitial.x - xPet;
+      let dy = pointInitial.y - yPet;
+      let meilleureDistance = dx * dx + dy * dy;
+      casesLibres.forEach(function(c) {
+        const point = position(c);
+        dx = point.x - xPet;
+        dy = point.y - yPet;
+        const distance = dx * dx + dy * dy;
+        if (distance < meilleureDistance) {
+          meilleureCase = c;
+          meilleureDistance = distance;
+        }
+      });
+      return meilleureCase;
+    }
 
     let cellule = casesLibres[Math.floor(Math.random() * casesLibres.length)];
     let trajet = [];
@@ -266,6 +313,7 @@
     let actionEnCours = null;
     let repasDisponibles = 0;
     let deplacementObjet = null;
+    let deplacementPet = null;
     let clicPetEnAttente = null;
     let minuterieBulleInfo = null;
     const DELAI_DOUBLE_CLIC_MS = 300;
@@ -315,9 +363,13 @@
       trajet = chemin;
     }
 
-    function demarrerAction(nom) {
+    function demarrerAction(nom, notifierActionTerminee) {
       if (actionEnCours) return;
-      actionEnCours = { nom: nom, framesJouees: 0 };
+      actionEnCours = {
+        nom: nom,
+        framesJouees: 0,
+        notifierActionTerminee: notifierActionTerminee !== false
+      };
       animation = nom;
       frame = 0;
       tempsFrame = 0;
@@ -356,8 +408,8 @@
       const hauteurFrame = petConfig.taille;
       const sx = (frame % definition.frames) * largeurFrame;
       const sy = definition.ligne * hauteurFrame;
-      const dx = x - taille / 2;
-      const dy = y - taille + 3;
+      const dx = Math.round(x - taille / 2);
+      const dy = Math.round(y - taille + 3);
       ctx.save();
       if (animationPet.miroir) {
         ctx.translate(dx * 2 + largeurFrame, 0);
@@ -387,7 +439,15 @@
         }
         calque.img.style.zIndex = String(10 + index * 2 + (index >= indexPet ? 1 : 0));
       });
-      toile.style.zIndex = String(10 + indexPet * 2);
+      const zPet = deplacementPet && deplacementPet.aBouge
+        ? "1001"
+        : String(10 + indexPet * 2);
+      toile.style.zIndex = zPet;
+      zoneSaisiePet.style.zIndex = zPet;
+      zoneSaisiePet.style.left = (Math.round(x - taille / 2) / largeur * 100) + "%";
+      zoneSaisiePet.style.top = (Math.round(y - taille + 3) / hauteur * 100) + "%";
+      zoneSaisiePet.style.width = (taille / largeur * 100) + "%";
+      zoneSaisiePet.style.height = (taille / hauteur * 100) + "%";
     }
 
     function positionnerBulleInfo() {
@@ -405,13 +465,24 @@
       }, DUREE_BULLE_INFO_MS);
     }
 
+    function positionDepuisEvenement(evenement) {
+      const rect = toile.getBoundingClientRect();
+      return {
+        x: (evenement.clientX - rect.left) * largeur / rect.width,
+        y: (evenement.clientY - rect.top) * hauteur / rect.height
+      };
+    }
+
+    function pixelPetOpaque(point) {
+      const pixelX = Math.floor(point.x);
+      const pixelY = Math.floor(point.y);
+      return pixelX >= 0 && pixelY >= 0 && pixelX < largeur && pixelY < hauteur &&
+        ctx.getImageData(pixelX, pixelY, 1, 1).data[3] > 10;
+    }
+
     window.afficherInfoPet = afficherInfoPet;
     window.traiterClicPet = function(evenement) {
-      const rect = toile.getBoundingClientRect();
-      const pixelX = Math.floor((evenement.clientX - rect.left) * largeur / rect.width);
-      const pixelY = Math.floor((evenement.clientY - rect.top) * hauteur / rect.height);
-      if (pixelX < 0 || pixelY < 0 || pixelX >= largeur || pixelY >= hauteur ||
-          ctx.getImageData(pixelX, pixelY, 1, 1).data[3] <= 10) return false;
+      if (!pixelPetOpaque(positionDepuisEvenement(evenement))) return false;
 
       if (clicPetEnAttente) {
         clearTimeout(clicPetEnAttente);
@@ -427,6 +498,107 @@
       return true;
     };
 
+    function commencerGlisserPet(evenement) {
+      if (deplacementPet || deplacementObjet || actionEnCours || evenement.button !== 0) return;
+      const point = positionDepuisEvenement(evenement);
+      if (!pixelPetOpaque(point)) return;
+
+      const zPet = Number(toile.style.zIndex || 0);
+      const objetAuDessus = calques.some(function(calque) {
+        return Number(calque.img.style.zIndex || 0) > zPet &&
+          pixelOpaqueObjet(calque.img, evenement.clientX, evenement.clientY);
+      });
+      if (objetAuDessus) return;
+
+      evenement.stopPropagation();
+      deplacementPet = {
+        pointerId: evenement.pointerId,
+        debutX: evenement.clientX,
+        debutY: evenement.clientY,
+        decalageX: x - point.x,
+        decalageY: y - point.y,
+        x: x,
+        y: y,
+        cellule: cellule,
+        trajet: trajet.slice(),
+        animation: animation,
+        frame: frame,
+        tempsFrame: tempsFrame,
+        pauseJusqua: pauseJusqua,
+        aBouge: false
+      };
+      zoneSaisiePet.setPointerCapture(evenement.pointerId);
+    }
+
+    function deplacerPet(evenement) {
+      if (!deplacementPet || evenement.pointerId !== deplacementPet.pointerId) return;
+      const drag = deplacementPet;
+      if (!drag.aBouge &&
+          Math.hypot(evenement.clientX - drag.debutX, evenement.clientY - drag.debutY) <= 4) return;
+      if (!drag.aBouge) {
+        drag.aBouge = true;
+        trajet = [];
+        animation = "repos";
+        frame = 0;
+        tempsFrame = 0;
+      }
+
+      const point = positionDepuisEvenement(evenement);
+      x = Math.max(0, Math.min(largeur, point.x + drag.decalageX));
+      y = Math.max(0, Math.min(hauteur, point.y + drag.decalageY));
+      mettreAJourProfondeur();
+    }
+
+    function deposerPet(evenement) {
+      if (!deplacementPet || evenement.pointerId !== deplacementPet.pointerId) return;
+      deplacerPet(evenement);
+      const drag = deplacementPet;
+      deplacementPet = null;
+      if (!drag.aBouge) {
+        mettreAJourProfondeur();
+        return;
+      }
+
+      cellule = cellulePlusProche(x, y);
+      const point = position(cellule);
+      x = point.x;
+      y = point.y;
+      trajet = [];
+      animation = "repos";
+      frame = 0;
+      tempsFrame = 0;
+      pauseJusqua = performance.now() + 700;
+      if (clicPetEnAttente) {
+        clearTimeout(clicPetEnAttente);
+        clicPetEnAttente = null;
+      }
+      mettreAJourProfondeur();
+      verifierInteraction(cellule);
+      window.dispatchEvent(new CustomEvent("chambre:glisser-termine", {
+        detail: {
+          pointerId: evenement.pointerId,
+          clientX: evenement.clientX,
+          clientY: evenement.clientY,
+          temps: performance.now()
+        }
+      }));
+    }
+
+    function annulerGlisserPet(evenement) {
+      if (!deplacementPet || evenement.pointerId !== deplacementPet.pointerId) return;
+      const drag = deplacementPet;
+      deplacementPet = null;
+      x = drag.x;
+      y = drag.y;
+      cellule = drag.cellule;
+      trajet = drag.trajet;
+      animation = drag.animation;
+      frame = drag.frame;
+      tempsFrame = drag.tempsFrame;
+      pauseJusqua = drag.pauseJusqua;
+      mettreAJourProfondeur();
+    }
+
     function terminerAction() {
       const action = actionEnCours;
       actionEnCours = null;
@@ -434,10 +606,21 @@
       frame = 0;
       tempsFrame = 0;
       pauseJusqua = performance.now() + 700;
-      window.dispatchEvent(new CustomEvent("pet:action-terminee", {
-        detail: { action: action.nom }
-      }));
+      if (action.notifierActionTerminee) {
+        window.dispatchEvent(new CustomEvent("pet:action-terminee", {
+          detail: { action: action.nom }
+        }));
+      }
     }
+
+    window.addEventListener("pet:caresse", function() {
+      demarrerAction("jouer", false);
+    });
+
+    document.getElementById("chambre").addEventListener("pointerdown", commencerGlisserPet, true);
+    document.addEventListener("pointermove", deplacerPet);
+    document.addEventListener("pointerup", deposerPet);
+    document.addEventListener("pointercancel", annulerGlisserPet);
 
     function commencerGlisser(img, evenement) {
       if (evenement.button !== 0 || actionEnCours ||
@@ -557,7 +740,7 @@
             terminerAction();
           }
         }
-      } else if (trajet.length) {
+      } else if (!deplacementPet && trajet.length) {
         const prochain = position(trajet[0]);
         const dx = prochain.x - x;
         const dy = prochain.y - y;
@@ -586,10 +769,10 @@
             tempsFrame = 0;
           }
         }
-      } else if (temps >= pauseJusqua) {
+      } else if (!deplacementPet && temps >= pauseJusqua) {
         choisirDestination();
         if (!trajet.length) pauseJusqua = temps + 1000;
-      } else {
+      } else if (!deplacementPet) {
         const configAnimation = imageAnimation(animation).definition;
         tempsFrame += delta;
         if (tempsFrame >= 1 / configAnimation.fps) {

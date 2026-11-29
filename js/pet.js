@@ -148,6 +148,7 @@ function caresserPet() {
   pet.amitie = Math.min(100, pet.amitie + GAIN_CARESSER);
   pet.prochainCaresser = new Date(Date.now() + COOLDOWN_CARESSER_MS).toISOString();
   sauvegarderPet();
+  window.dispatchEvent(new Event("pet:caresse"));
   afficherPet();
   return true;
 }

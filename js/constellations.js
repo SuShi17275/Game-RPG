@@ -34,9 +34,7 @@ function construireIndexDebloques() {
 }
 
 function etatSkill(skill) {
-  const debloque = skillsAchetes.includes(skill.id) || skillsDebloques.includes(skill.id) ||
-    (skill.prerequis.length === 0 && skill.niveau === 1);
-  if (debloque) return nbQuetesFaites(skill) > 0 ? "actif" : "dispo";
+  if (estDebloque(skill)) return nbQuetesFaites(skill) > 0 ? "actif" : "dispo";
   if (estEnBoutique(skill)) return "boutique";
   return "verrouille";
 }
@@ -50,11 +48,11 @@ function textePrerequisManquant(prerequis) {
   if (indexSeuil !== -1) {
     const niveauActuel = niveauEnCours(parent);
     const numeroActuel = niveauActuel === -1 ? parent.niveaux.length : niveauActuel + 1;
-    return parent.id + " niveau " + (indexSeuil + 1) + " (tu es au niveau " + numeroActuel + ")";
+    return parent.nom + " niveau " + (indexSeuil + 1) + " (tu es au niveau " + numeroActuel + ")";
   }
 
   const seuil = seuilPrerequis(prerequis);
-  return parent.id + " " + seuil + " % (tu es à " + pourcentageSkill(parent) + " %)";
+  return parent.nom + " " + seuil + " % (tu es à " + pourcentageSkill(parent) + " %)";
 }
 
 function prerequisManquants(skill) {
@@ -81,12 +79,12 @@ function niveauActuelSkill(skill) {
 
 function libellePrerequisChaine(parent, prerequis) {
   const indexSeuil = niveauSeuil(prerequis);
-  if (indexSeuil !== -1) return parent.id + " " + (indexSeuil + 1);
-  return parent.id + " " + seuilPrerequis(prerequis) + " %";
+  if (indexSeuil !== -1) return parent.nom + " " + (indexSeuil + 1);
+  return parent.nom + " " + seuilPrerequis(prerequis) + " %";
 }
 
 function chainesPrerequisSkill(skill, visites) {
-  if (visites.has(skill.id) || skill.prerequis.length === 0) return [[skill.id]];
+  if (visites.has(skill.id) || skill.prerequis.length === 0) return [[getSkill(skill.id).nom]];
   const prochainesVisites = new Set(visites);
   prochainesVisites.add(skill.id);
   const chaines = [];
@@ -96,12 +94,12 @@ function chainesPrerequisSkill(skill, visites) {
     if (!parent) return;
     chainesPrerequisSkill(parent, prochainesVisites).forEach(function(chaine) {
       chaine[chaine.length - 1] = libellePrerequisChaine(parent, prerequis);
-      chaine.push(skill.id);
+      chaine.push(getSkill(skill.id).nom);
       chaines.push(chaine);
     });
   });
 
-  return chaines.length > 0 ? chaines : [[skill.id]];
+  return chaines.length > 0 ? chaines : [[getSkill(skill.id).nom]];
 }
 
 function htmlChainesPrerequis(skill) {
@@ -286,7 +284,7 @@ function htmlCarteSkill(skill, cat) {
         <button type="button" class="skills-acheter" data-acheter-skill="${echapper(skill.id)}"
           ${soldeEclats() < prixSkill(skill) ? "disabled" : ""}>Acheter</button>` : ""}
       ${etat === "verrouille" ? `<p class="skill-carte-manque">🔒 ${prerequisManquants(skill).map(echapper).join("<br>")}</p>` : ""}
-      ${enfants.length > 0 ? `<p class="skill-carte-debloque"><strong>Débloque :</strong> ${enfants.map(echapper).join(", ")}</p>` : ""}
+      ${enfants.length > 0 ? `<p class="skill-carte-debloque"><strong>Débloque :</strong> ${enfants.map(function(id) { return echapper(getSkill(id).nom); }).join(", ")}</p>` : ""}
     </article>`;
 }
 

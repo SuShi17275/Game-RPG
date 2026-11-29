@@ -1,13 +1,78 @@
 const telephone = document.getElementById("telephone");
+const glissiereTelephone = document.getElementById("telephone-glissiere");
+let glissementTelephone = null;
+let minuterieFermetureTelephone = null;
 
 document.getElementById("btn-telephone").onclick = function() {
+  if (minuterieFermetureTelephone) {
+    clearTimeout(minuterieFermetureTelephone);
+    minuterieFermetureTelephone = null;
+  }
+  glissementTelephone = null;
+  telephone.classList.remove("telephone-glissement-actif");
+  telephone.style.removeProperty("--telephone-decalage-y");
   telephone.classList.remove("cache");
   afficherEcran("accueil");
 };
 
 function fermerTelephone() {
-  telephone.classList.add("cache");
+  glissementTelephone = null;
+  telephone.classList.remove("telephone-glissement-actif");
+  telephone.style.setProperty("--telephone-decalage-y", Math.max(
+    window.innerHeight,
+    telephone.offsetHeight
+  ) + "px");
+  if (minuterieFermetureTelephone) clearTimeout(minuterieFermetureTelephone);
+  minuterieFermetureTelephone = setTimeout(function() {
+    telephone.classList.add("cache");
+    telephone.style.removeProperty("--telephone-decalage-y");
+    minuterieFermetureTelephone = null;
+  }, 220);
 }
+
+glissiereTelephone.addEventListener("pointerdown", function(evenement) {
+  if (evenement.button !== 0 || glissementTelephone) return;
+  evenement.preventDefault();
+  glissementTelephone = {
+    pointerId: evenement.pointerId,
+    debutX: evenement.clientX,
+    debutY: evenement.clientY
+  };
+  telephone.classList.add("telephone-glissement-actif");
+  glissiereTelephone.setPointerCapture(evenement.pointerId);
+});
+
+glissiereTelephone.addEventListener("pointermove", function(evenement) {
+  if (!glissementTelephone || evenement.pointerId !== glissementTelephone.pointerId) return;
+  const decalageY = Math.max(0, evenement.clientY - glissementTelephone.debutY);
+  telephone.style.setProperty("--telephone-decalage-y", decalageY + "px");
+});
+
+function terminerGlissementTelephone(evenement) {
+  if (!glissementTelephone || evenement.pointerId !== glissementTelephone.pointerId) return;
+  const distanceY = evenement.clientY - glissementTelephone.debutY;
+  const distanceX = Math.abs(evenement.clientX - glissementTelephone.debutX);
+  glissementTelephone = null;
+  telephone.classList.remove("telephone-glissement-actif");
+  if (distanceY >= 90 && distanceY > distanceX * 1.2) {
+    fermerTelephone();
+  } else {
+    telephone.style.removeProperty("--telephone-decalage-y");
+  }
+}
+
+glissiereTelephone.addEventListener("pointerup", terminerGlissementTelephone);
+glissiereTelephone.addEventListener("pointercancel", function() {
+  glissementTelephone = null;
+  telephone.classList.remove("telephone-glissement-actif");
+  telephone.style.removeProperty("--telephone-decalage-y");
+});
+
+document.addEventListener("keydown", function(evenement) {
+  if (evenement.key === "Escape" && !telephone.classList.contains("cache")) {
+    fermerTelephone();
+  }
+});
 
 function afficherEcran(nom) {
   document.querySelectorAll(".ecran").forEach(function(e) { e.classList.add("cache"); });

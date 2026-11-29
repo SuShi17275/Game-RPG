@@ -51,10 +51,35 @@ body { margin: 0; touch-action: manipulation; }
   position: fixed;
   bottom: 0;
   left: 50%;
-  transform: translateX(-50%);
   width: 72%;
   max-width: 360px;
   aspect-ratio: 260 / 520;
+  transform: translateX(-50%) translateY(var(--telephone-decalage-y, 0px));
+  transition: transform 200ms ease-out;
+}
+
+#telephone.telephone-glissement-actif { transition: none; }
+
+#telephone-glissiere {
+  position: absolute;
+  top: max(3.08%, calc(100% - 100vh + 8px));
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 28px;
+  transform: translateX(-50%);
+  z-index: 4;
+  touch-action: none;
+  cursor: grab;
+}
+
+#telephone-glissiere::before {
+  content: "";
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: #777;
 }
 
 #cadre-telephone {
@@ -91,14 +116,6 @@ body { margin: 0; touch-action: manipulation; }
   z-index: 3;
 }
 
-#btn-fermer {
-  position: sticky;
-  top: 0;
-  display: block;
-  margin-left: auto;
-  z-index: 3;
-}
-
 #objets-chambre {
   position: absolute;
   top: 0;
@@ -116,6 +133,12 @@ body { margin: 0; touch-action: manipulation; }
   height: 100%;
   image-rendering: pixelated;
   pointer-events: none;
+}
+
+#pet-zone-glisser {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
 }
 
 .pet-info-bulle {
@@ -300,15 +323,34 @@ body { margin: 0; touch-action: manipulation; }
   display: flex;
   flex-direction: column;
   background: #fff;
+  transform: translateY(var(--ordinateur-decalage-y, 0px));
+  transition: transform 200ms ease-out;
 }
 
+#ordinateur.ordinateur-glissement-actif { transition: none; }
+
 #ordi-barre-titre {
+  position: relative;
   display: flex;
   justify-content: space-between;
   align-items: center;
   background: #1f3a5f;
   color: #fff;
   padding: 8px 12px;
+  touch-action: none;
+  cursor: grab;
+}
+
+#ordi-glissiere {
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  pointer-events: none;
 }
 
 #ordi-contenu { flex: 1; overflow-y: auto; padding: 12px; }
