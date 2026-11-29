@@ -1,9 +1,13 @@
-const CHANCE_DEFI = 0.3;           // chance d'un défi à chaque ouverture
+const CHANCE_DEFI = 0.3;           // chance d'un défi à chaque ouverture, au plus une fois par jour
 const JOURS_INACTIVITE = 3;        // jours sans connexion avant une quête supplémentaire
+const JOURS_REAPPARITION_DEFI = 3;
 const EXPEDITEURS = { event: "Events", defi: "Défi express", supp: "On t'attend !" };
 
 let mails = lireStockage("mails", []);
 let defisPossibles = [];
+let defisPretsPourSkill = false;
+let skillsPretsPourDefi = typeof skills !== "undefined" &&
+  skills.length > 0 && typeof estDebloque === "function";
 let quetesSuppPossibles = [];
 let eventsFichier = [];
 let ongletMail = "nouveau";
@@ -93,10 +97,12 @@ Promise.all([
   chargerJSON("data/events.json", { cache: "no-cache" })
 ]).then(function(res) {
   defisPossibles = res[0];
+  defisPretsPourSkill = true;
   quetesSuppPossibles = res[1];
   eventsFichier = res[2];
   nettoyerMails();
   livrerEvents();
+  retirerDefisSkillsVerrouilles();
   verifierExpirations();
   verifierNouveauDefi();
   verifierInactivite();
@@ -107,6 +113,7 @@ Promise.all([
 document.addEventListener("visibilitychange", function() {
   if (!document.hidden) {
     verifierExpirations();
+    verifierNouveauDefi();
     nettoyerMails();
     afficherMail();
   }
@@ -115,9 +122,11 @@ document.addEventListener("visibilitychange", function() {
 function verifierExpirations() {
   const maintenant = new Date();
   mails.forEach(function(m) {
+    if (m.type === "defi" && (!defisPretsPourSkill || !skillsPretsPourDefi)) return;
     if (m.statut === "accepte" && m.finAvant && new Date(m.finAvant) < maintenant) {
       ajouterTransaction(m.objet, -m.recompense, { type: m.type }); // pénalité du défi raté
       m.statut = "expire";
+      if (m.type === "defi") m.dateResolution = maintenant.toISOString();
       m.lu = true;
     } else if (m.statut === "attente" && m.type === "event" && m.fin && new Date(m.fin + "T23:59:59") < maintenant) {
       m.statut = "expire"; // event non fait : pas de pénalité
@@ -157,8 +166,15 @@ function livrerEvents() {
 }
 
 function verifierNouveauDefi() {
+  if (!defisPretsPourSkill || !skillsPretsPourDefi) return;
+  retirerDefisSkillsVerrouilles();
+  const maintenant = Date.now();
+  const delaiReapparition = JOURS_REAPPARITION_DEFI * 24 * 60 * 60 * 1000;
+  const defisDebloques = defisPossibles.filter(function(defi) {
+    return defiDisponible(defi) && !defiEnRepos(defi, maintenant, delaiReapparition);
+  });
   const enCours = mails.some(function(m) { return m.type === "defi" && estActif(m); });
-  if (enCours || defisPossibles.length === 0) return;
+  if (enCours || defisDebloques.length === 0) return;
   const date = new Date();
   const aujourdHui = date.getFullYear() + "-" +
     String(date.getMonth() + 1).padStart(2, "0") + "-" +
@@ -166,9 +182,11 @@ function verifierNouveauDefi() {
   if (localStorage.getItem("dernierTirageDefi") === aujourdHui) return;
   ecrireStockage("dernierTirageDefi", aujourdHui);
   if (Math.random() < CHANCE_DEFI) {
-    const d = defisPossibles[Math.floor(Math.random() * defisPossibles.length)];
+    const d = defisDebloques[Math.floor(Math.random() * defisDebloques.length)];
     ajouterMail({
       type: "defi",
+      defiId: identifiantDefi(d),
+      defiSkillId: d.skill,
       expediteur: EXPEDITEURS.defi,
       objet: d.nom,
       corps: "Un défi t'attend : " + d.nom + ". Une fois accepté, tu as " + d.dureeMinutes + " minutes. Réussi, tu gagnes " + d.recompense + " 💰 ; raté, tu les perds. Refuser ne coûte rien.",
@@ -176,6 +194,59 @@ function verifierNouveauDefi() {
       dureeMinutes: d.dureeMinutes
     });
   }
+}
+
+function defiDisponible(defi) {
+  if (!defi.skill) return true;
+  if (typeof getSkill !== "function" || typeof estDebloque !== "function") return false;
+  const skill = getSkill(defi.skill);
+  return Boolean(skill && estDebloque(skill));
+}
+
+function identifiantDefi(defi) {
+  return String(defi.id === undefined ? defi.nom : defi.id);
+}
+
+function identifiantDefiMail(mail) {
+  if (mail.defiId !== undefined) return String(mail.defiId);
+  const definition = defisPossibles.find(function(defi) { return defi.nom === mail.objet; });
+  return definition ? identifiantDefi(definition) : mail.objet;
+}
+
+function defiEnRepos(defi, maintenant, delaiReapparition) {
+  const id = identifiantDefi(defi);
+  return mails.some(function(mail) {
+    if (mail.type !== "defi" || estActif(mail) || identifiantDefiMail(mail) !== id) return false;
+    const dateResolution = Date.parse(mail.dateResolution || mail.date);
+    return Number.isFinite(dateResolution) &&
+      dateResolution > maintenant - delaiReapparition &&
+      dateResolution <= maintenant;
+  });
+}
+
+function retirerDefisSkillsVerrouilles() {
+  if (!defisPretsPourSkill || !skillsPretsPourDefi || typeof getSkill !== "function" ||
+      typeof estDebloque !== "function") return;
+  let modifie = false;
+  const nombreAvant = mails.length;
+  mails = mails.filter(function(m) {
+    if (m.type !== "defi" || !estActif(m)) return true;
+    const definition = defisPossibles.find(function(defi) { return defi.nom === m.objet; });
+    const skillId = m.defiSkillId || (definition && definition.skill);
+    if (!skillId) return true;
+    if (!m.defiId && definition) {
+      m.defiId = identifiantDefi(definition);
+      modifie = true;
+    }
+    if (!m.defiSkillId) {
+      m.defiSkillId = skillId;
+      modifie = true;
+    }
+    const skill = getSkill(skillId);
+    if (skill && estDebloque(skill)) return true;
+    return false;
+  });
+  if (modifie || mails.length !== nombreAvant) sauvegarderMails();
 }
 
 function verifierInactivite() {
@@ -243,6 +314,10 @@ function synchroniserQuetesConseillees() {
 }
 
 window.addEventListener("skills:pretes", function() {
+  skillsPretsPourDefi = true;
+  retirerDefisSkillsVerrouilles();
+  verifierExpirations();
+  verifierNouveauDefi();
   verifierQueteConseillee();
   afficherMail();
 });
@@ -367,6 +442,7 @@ function refuserDefi(id) {
   const m = trouverMail(id);
   if (!m || m.statut !== "attente") return;
   m.statut = "refuse";
+  m.dateResolution = new Date().toISOString();
   sauvegarderMails();
   retourListe();
 }
@@ -389,12 +465,14 @@ function validerMail(id) {
   if (!queteValidee) {
     alert("Cette quête n'est plus disponible. Elle a été retirée de ta liste.");
     m.statut = "expire";
+    if (m.type === "defi") m.dateResolution = new Date().toISOString();
     m.lu = true;
     sauvegarderMails();
     retourListe();
     return;
   }
   m.statut = "termine";
+  if (m.type === "defi") m.dateResolution = new Date().toISOString();
   m.lu = true;
   sauvegarderMails();
   if (!m.skillId) ajouterTransaction(m.objet, m.recompense, { type: m.type });
