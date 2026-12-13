@@ -10,11 +10,17 @@ const CHANCE_BONUS = 0.2;
 const DUREE_BONUS_MS = 60 * 60 * 1000;
 const DELAI_TIRAGE_BONUS_MS = 60 * 60 * 1000;
 const PRIX_REPAS_PET = 10;
+const XP_PET = { queteSkill: 50, quete: 30, tache: 20, nourrir: 5, jouer: 5 };
+const DELAI_MORT_FAIM_MS = 7 * 24 * 60 * 60 * 1000;
+const DELAI_AVERTISSEMENT_MORT_MS = 24 * 60 * 60 * 1000;
 
 const etatInitialPet = {
   faim: 100,
   energie: 100,
   amitie: 0,
+  xp: 0,
+  faimAZeroDepuis: null,
+  dernierAvertissementFaim: null,
   partiesJouees: 0,
   jourJeu: null,
   repasDisponibles: 0,
@@ -27,12 +33,39 @@ const etatInitialPet = {
 };
 
 let pet = Object.assign({}, etatInitialPet, lireStockage("pet", {}));
+pet.xp = Number.isSafeInteger(Number(pet.xp)) && Number(pet.xp) >= 0
+  ? Number(pet.xp)
+  : 0;
 delete pet.proprete;
 delete pet.prochainNourrir;
 delete pet.prochainLaver;
 
 function sauvegarderPet() {
   ecrireStockage("pet", JSON.stringify(pet));
+}
+
+function ajouterXpPet(categorie) {
+  const gain = XP_PET[categorie];
+  if (!gain) return;
+  pet.xp += gain;
+  sauvegarderPet();
+  afficherPet();
+}
+
+function progressionXpPet() {
+  let niveau = 1;
+  let xpRestant = pet.xp;
+  let xpPourNiveauSuivant = 100;
+  while (xpRestant >= xpPourNiveauSuivant) {
+    xpRestant -= xpPourNiveauSuivant;
+    niveau += 1;
+    xpPourNiveauSuivant = 100 + (niveau - 1) * 25;
+  }
+  return {
+    niveau: niveau,
+    xp: xpRestant,
+    xpPourNiveauSuivant: xpPourNiveauSuivant
+  };
 }
 
 function dateLocale() {
@@ -67,7 +100,7 @@ function peutJouerPet() {
 }
 
 function peutDormirPet() {
-  return pet.energie < 70;
+  return pet.energie < 80;
 }
 
 function peutAgir(dateProchaine) {
@@ -81,13 +114,56 @@ function minutesRestantes(dateProchaine) {
 function appliquerTempsEcoule() {
   const maintenant = new Date();
   const derniereMaj = new Date(pet.derniereMaj);
-  const heuresPassees = Math.max(0, (maintenant - derniereMaj) / (1000 * 60 * 60));
-  pet.faim = Math.max(0, pet.faim - heuresPassees * BAISSE_FAIM_PAR_HEURE);
+  const dureeEcouleeMs = Math.max(0, maintenant - derniereMaj);
+  const faimAvantEcoulement = pet.faim;
+  const heuresPassees = dureeEcouleeMs / (1000 * 60 * 60);
+  pet.faim = Math.max(0, faimAvantEcoulement - heuresPassees * BAISSE_FAIM_PAR_HEURE);
+  if (faimAvantEcoulement > 0 &&
+      faimAvantEcoulement <= heuresPassees * BAISSE_FAIM_PAR_HEURE) {
+    pet.faimAZeroDepuis = new Date(
+      derniereMaj.getTime() + faimAvantEcoulement / BAISSE_FAIM_PAR_HEURE * 60 * 60 * 1000
+    ).toISOString();
+    pet.dernierAvertissementFaim = null;
+  } else if (pet.faim > 0) {
+    pet.faimAZeroDepuis = null;
+    pet.dernierAvertissementFaim = null;
+  }
   pet.energie = Math.max(0, pet.energie - heuresPassees * BAISSE_ENERGIE_PAR_HEURE);
   pet.amitie = Math.max(0, pet.amitie - heuresPassees * BAISSE_AMITIE_PAR_HEURE);
   pet.derniereMaj = maintenant.toISOString();
+  verifierMortPet(maintenant);
   reinitialiserCompteurGamelle();
   sauvegarderPet();
+}
+
+function verifierMortPet(maintenant) {
+  if (pet.faim > 0) return;
+  let faimAZeroDepuis = Date.parse(pet.faimAZeroDepuis);
+  if (!Number.isFinite(faimAZeroDepuis)) {
+    faimAZeroDepuis = maintenant.getTime();
+    pet.faimAZeroDepuis = maintenant.toISOString();
+  }
+  const tempsRestant = DELAI_MORT_FAIM_MS - (maintenant.getTime() - faimAZeroDepuis);
+  if (tempsRestant <= 0) {
+    pet.xp = 0;
+    pet.faim = 50;
+    pet.energie = 50;
+    pet.faimAZeroDepuis = null;
+    pet.dernierAvertissementFaim = null;
+    pet.derniereMaj = maintenant.toISOString();
+    alert("Ton pet est mort après 7 jours sans manger. Il a été réanimé automatiquement, mais a perdu toute son XP et ses niveaux.");
+    return;
+  }
+
+  const dernierAvertissement = Date.parse(pet.dernierAvertissementFaim);
+  if (!Number.isFinite(dernierAvertissement) ||
+      maintenant.getTime() - dernierAvertissement >= DELAI_AVERTISSEMENT_MORT_MS) {
+    pet.dernierAvertissementFaim = maintenant.toISOString();
+    const joursRestants = Math.ceil(tempsRestant / (24 * 60 * 60 * 1000));
+    alert("La faim de ton pet est à 0 %. Il lui reste " + joursRestants +
+      (joursRestants === 1 ? " jour" : " jours") +
+      " avant de mourir. Nourris-le pour éviter la perte de toute son XP.");
+  }
 }
 
 let derniereMajPetAuRetour = 0;
@@ -170,6 +246,13 @@ function traiterActionPet(evenement) {
   } else {
     return;
   }
+  if (action === "manger") {
+    pet.faimAZeroDepuis = null;
+    pet.dernierAvertissementFaim = null;
+    ajouterXpPet("nourrir");
+  } else if (action === "jouer") {
+    ajouterXpPet("jouer");
+  }
   sauvegarderPet();
   afficherPet();
 }
@@ -209,6 +292,15 @@ function afficherPet() {
   bulle.querySelector("#pet-energie").textContent = Math.round(pet.energie) + "%";
   bulle.querySelector("#pet-etat").textContent = etatPet();
   bulle.querySelector("#pet-amitie").textContent = Math.round(pet.amitie);
+  const progressionXp = progressionXpPet();
+  bulle.querySelector("#pet-niveau").textContent = progressionXp.niveau;
+  bulle.querySelector("#pet-xp-texte").textContent =
+    progressionXp.xp + " / " + progressionXp.xpPourNiveauSuivant + " XP";
+  const barreXp = bulle.querySelector("#pet-xp-barre");
+  barreXp.setAttribute("aria-valuenow", progressionXp.xp);
+  barreXp.setAttribute("aria-valuemax", progressionXp.xpPourNiveauSuivant);
+  bulle.querySelector("#pet-xp-progression").style.width =
+    (progressionXp.xp / progressionXp.xpPourNiveauSuivant * 100) + "%";
   bulle.querySelector("#pet-gamelle").textContent =
     `${pet.repasDisponibles} portion(s) · ${pet.remplissagesGamelle}/${MAX_REMPLISSAGES_PAR_JOUR} remplissages aujourd'hui · ${PRIX_REPAS_PET} 💰/portion` +
     (pet.remplissagesGamelle >= MAX_REMPLISSAGES_PAR_JOUR

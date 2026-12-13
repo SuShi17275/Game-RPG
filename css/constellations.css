@@ -279,3 +279,87 @@
   #ordinateur.ordi-skills { max-width: 1100px; }
   .skills-grille { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+#ordi-arbre {
+  color: #f7efdf;
+  background: radial-gradient(circle at 50% 0, #40534c, #293a3a 55%, #202e30);
+}
+#ordi-arbre .skills-entete h2 { color: #f3d889; }
+.skills-solde {
+  border: 2px solid #907343;
+  border-radius: 5px;
+  background: #493c27;
+  color: #f3d889;
+}
+.skills-categorie-bouton {
+  border-color: #52645c;
+  border-radius: 5px;
+  background: #30423e;
+  color: #fff8e9;
+}
+.skills-categorie-bouton[aria-expanded="true"] { background: #3a5148; }
+.skills-categorie-compte { color: #d7c9a7; }
+.skill-carte {
+  border-color: #52645c;
+  border-radius: 5px;
+  background: #2b3b39;
+  color: #f7efdf;
+}
+.skill-carte.etat-actif { background: #294536; }
+.skill-carte.etat-dispo { background: #2b3b46; }
+.skill-carte.etat-boutique { background: #4a3e28; }
+.skill-carte.etat-verrouille { background: #303438; }
+.skill-carte.selectionnee {
+  border-color: #e4bd5e;
+  box-shadow: 0 0 0 2px #e4bd5e, 0 0 14px 3px rgba(228, 189, 94, 0.48);
+}
+@keyframes skill-carte-lueur {
+  from { box-shadow: 0 0 0 2px #e4bd5e, 0 0 10px 2px rgba(228, 189, 94, 0.38); }
+  to { box-shadow: 0 0 0 3px #f0d484, 0 0 18px 5px rgba(228, 189, 94, 0.58); }
+}
+.skill-etat { color: #e2d4b0; }
+.etat-actif .skill-etat { color: #b5d7a4; }
+.etat-boutique .skill-etat, .skill-carte-prix { color: #f0d484; }
+.etat-verrouille .skill-etat { color: #c5c1b6; }
+.skill-carte-niveau, .skill-carte-meta { color: #d7d2c4; }
+.skill-carte .skill-barre, .skills-detail .skill-barre { background: #45554f; }
+.skill-carte-prix, .skill-carte-manque, .skill-carte-debloque { color: #e7dfca; }
+.skills-acheter, .skills-detail .popup-quete-actuelle button {
+  border: 2px solid #8e5238;
+  border-radius: 4px;
+  background: #b96643;
+}
+.skills-acheter:hover:not(:disabled),
+.skills-detail .popup-quete-actuelle button:hover { background: #9c5235; }
+.skills-popup-fond { background: rgba(28, 37, 34, 0.76); }
+.skills-popup-contenu {
+  border: 2px solid #907343;
+  border-radius: 5px;
+  box-shadow: 5px 5px 0 rgba(20, 27, 24, 0.35);
+}
+.skills-detail {
+  border: 1px solid #66756a;
+  border-top: 4px solid #e4bd5e;
+  border-radius: 5px;
+  background: #2b3b39;
+  color: #f7efdf;
+}
+.skills-detail-categorie { color: #d7c9a7; }
+.skills-fermer-detail {
+  border-color: #66756a;
+  border-radius: 4px;
+  background: #354743;
+}
+.skills-niveaux li { border-color: #52645c; color: #d7d2c4; }
+.skills-niveaux li.termine { color: #b5d7a4; }
+.skills-niveaux small { color: #d7c9a7; }
+.skills-detail-progression { color: #d7d2c4; }
+.skills-detail-progression strong { color: #f0d484; }
+.skills-detail .quete {
+  border: 1px solid #52645c;
+  border-radius: 4px;
+  background: #354743;
+  color: #f7efdf;
+}
+.skills-detail .popup-quetes-terminees { border-color: #52645c; }
+.skills-detail .popup-quetes-terminees summary { color: #e2d4b0; }

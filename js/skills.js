@@ -468,6 +468,7 @@ function enregistrerQueteSkill(skill, quete) {
   progression[skill.id] = progression[skill.id] || {};
   progression[skill.id][quete.id] = new Date().toISOString();
   sauvegarderProgression();
+  ajouterXpPet("queteSkill");
   ajouterTransaction(quete.nom, quete.recompense, { type: "skill" });
   validerTacheAuto("quete-skill");
 

@@ -44,10 +44,11 @@ function cocherTache(id) {
   validerTache(t);
 }
 
-function validerTache(t) {
+function validerTache(t, automatique) {
   tachesFaites.push(t.id);
   sauvegarderTachesFaites();
   ajouterTransaction(t.nom, t.gain, { type: "tache" });
+  if (!automatique) ajouterXpPet("tache");
   afficherTaches();
 }
 
@@ -55,7 +56,7 @@ function validerTache(t) {
 function validerTacheAuto(id) {
   const t = trouverTache(id);
   if (!t || tachesFaites.includes(id)) return;
-  validerTache(t);
+  validerTache(t, true);
 }
 
 function verifierNouveauJour() {

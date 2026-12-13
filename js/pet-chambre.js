@@ -172,6 +172,11 @@
       "<p>Faim : <span id=\"pet-faim\"></span></p>" +
       "<p>Énergie : <span id=\"pet-energie\"></span></p>" +
       "<p>Amitié : <span id=\"pet-amitie\"></span></p>" +
+      "<p class=\"pet-xp-entete\"><strong>Niveau <span id=\"pet-niveau\"></span></strong>" +
+      " <span id=\"pet-xp-texte\"></span></p>" +
+      "<div id=\"pet-xp-barre\" class=\"pet-xp-barre\" role=\"progressbar\" " +
+      "aria-label=\"Expérience du pet\" aria-valuemin=\"0\" aria-valuenow=\"0\" aria-valuemax=\"100\">" +
+      "<span id=\"pet-xp-progression\"></span></div>" +
       "<p id=\"pet-jeu\"></p>" +
       "<p id=\"pet-gamelle\"></p>" +
       "<p id=\"pet-bonus\"></p>" +
@@ -322,6 +327,7 @@
     let dernierTemps = performance.now();
     const imagePet = new Image();
     imagePet.src = petConfig.image;
+    let alphaSpritePet = null;
 
     function choisirDestination() {
       const resultats = cheminsDepuis(grille, cellule);
@@ -341,6 +347,25 @@
           }
           if (!cheminGamelle.length) demarrerAction("manger");
           else trajet = cheminGamelle;
+          return;
+        }
+      }
+      if (typeof peutDormirPet === "function" && peutDormirPet() && casesLit.length) {
+        const cibleLit = resultats.file.find(function(option) {
+          return casesLit.some(function(caseLit) {
+            return option.colonne === caseLit.colonne && option.ligne === caseLit.ligne;
+          });
+        });
+        if (cibleLit) {
+          const cheminLit = [];
+          let courantLit = cibleLit;
+          while (courantLit &&
+              (courantLit.colonne !== cellule.colonne || courantLit.ligne !== cellule.ligne)) {
+            cheminLit.unshift(courantLit);
+            courantLit = resultats.precedents.get(resultats.cle(courantLit));
+          }
+          if (!cheminLit.length) demarrerAction("dormir");
+          else trajet = cheminLit;
           return;
         }
       }
@@ -474,10 +499,20 @@
     }
 
     function pixelPetOpaque(point) {
-      const pixelX = Math.floor(point.x);
-      const pixelY = Math.floor(point.y);
-      return pixelX >= 0 && pixelY >= 0 && pixelX < largeur && pixelY < hauteur &&
-        ctx.getImageData(pixelX, pixelY, 1, 1).data[3] > 10;
+      if (!alphaSpritePet) return false;
+      const animationPet = imageAnimation(animation);
+      const definition = animationPet.definition;
+      const dx = Math.round(x - taille / 2);
+      const dy = Math.round(y - taille + 3);
+      const localX = Math.floor(point.x) - dx;
+      const localY = Math.floor(point.y) - dy;
+      if (localX < 0 || localY < 0 || localX >= taille || localY >= taille) return false;
+      const spriteX = (frame % definition.frames) * taille +
+        (animationPet.miroir ? taille - 1 - localX : localX);
+      const spriteY = definition.ligne * taille + localY;
+      const largeurSprite = imagePet.naturalWidth;
+      const indexPixel = spriteY * largeurSprite + spriteX;
+      return indexPixel >= 0 && indexPixel < alphaSpritePet.length && alphaSpritePet[indexPixel];
     }
 
     window.afficherInfoPet = afficherInfoPet;
@@ -786,7 +821,19 @@
       requestAnimationFrame(avancer);
     }
 
-    imagePet.onload = dessiner;
+    imagePet.onload = function() {
+      const toileAlpha = document.createElement("canvas");
+      toileAlpha.width = imagePet.naturalWidth;
+      toileAlpha.height = imagePet.naturalHeight;
+      const contexteAlpha = toileAlpha.getContext("2d", { willReadFrequently: true });
+      contexteAlpha.drawImage(imagePet, 0, 0);
+      const pixels = contexteAlpha.getImageData(0, 0, toileAlpha.width, toileAlpha.height).data;
+      alphaSpritePet = new Uint8Array(toileAlpha.width * toileAlpha.height);
+      for (let index = 0; index < alphaSpritePet.length; index++) {
+        alphaSpritePet[index] = pixels[index * 4 + 3] > 10 ? 1 : 0;
+      }
+      dessiner();
+    };
     imagePet.onerror = function() {
       console.error("Impossible de charger le sprite du pet :", petConfig.image);
     };

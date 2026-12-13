@@ -1,5 +1,7 @@
 .cache { display: none !important; }
 
+html { scrollbar-gutter: stable; }
+
 body { margin: 0; touch-action: manipulation; }
 
 #liste-taches { display: none; }
@@ -174,6 +176,26 @@ body { margin: 0; touch-action: manipulation; }
 
 .pet-info-bulle strong { display: block; margin-bottom: 4px; }
 .pet-info-bulle p { margin: 2px 0; }
+.pet-info-bulle .pet-xp-entete {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+.pet-xp-barre {
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid #6b4f3a;
+  border-radius: 999px;
+  background: #e8dfd3;
+}
+.pet-xp-barre span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #6b9b52;
+  transition: width 180ms ease-out;
+}
 
 .objet {
   position: absolute;
@@ -391,7 +413,7 @@ body { margin: 0; touch-action: manipulation; }
 #parametres-message { min-height: 1.4em; }
 #parametres-message.erreur { color: #b3261e; }
 .stats-economie { color: #555; font-size: 0.85rem; }
-.stats-barre-taches { background: #8e7cc3; }
+.stats-barre-taches { background: #bd7047; }
 /* ===== Ordinateur : Skills et Boutique ===== */
 .eclats { font-weight: bold; margin: 0 0 8px; }
 
@@ -436,6 +458,260 @@ body { margin: 0; touch-action: manipulation; }
 .skill-carte.boutique small { flex-basis: 100%; color: #555; }
 .skill-carte.boutique button { margin-left: auto; }
 
+:root {
+  color-scheme: light;
+  --ui-encre: #3d3027;
+  --ui-papier: #fff8e9;
+  --ui-bois: #72523a;
+  --ui-terracotta: #b96643;
+  --ui-sauge: #648451;
+  --ui-or: #e4bd5e;
+  --ui-ombre: 3px 3px 0 rgba(75, 50, 31, 0.18);
+}
+
+body {
+  background: #f2ead9;
+  color: var(--ui-encre);
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+}
+
+button, input, select, textarea { font: inherit; }
+button { color: inherit; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--ui-or);
+  outline-offset: 2px;
+}
+
+#btn-telephone {
+  padding: 7px 10px;
+  border: 3px solid var(--ui-bois);
+  border-radius: 6px;
+  background: var(--ui-papier);
+  box-shadow: var(--ui-ombre);
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+#btn-telephone:hover { transform: translateY(-2px); }
+#btn-telephone:active { transform: translateY(1px); box-shadow: 1px 1px 0 rgba(75, 50, 31, 0.2); }
+
+#ecran-telephone {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.55), transparent 60%), var(--ui-papier);
+  box-shadow: inset 0 0 0 2px #ead9b9;
+  color: var(--ui-encre);
+}
+#ecran-telephone::-webkit-scrollbar, #ordi-contenu::-webkit-scrollbar {
+  width: 9px;
+}
+#ecran-telephone::-webkit-scrollbar-thumb, #ordi-contenu::-webkit-scrollbar-thumb {
+  border: 2px solid var(--ui-papier);
+  border-radius: 8px;
+  background: #c8a77a;
+}
+
+#grille-apps .icone-app, #grille-apps-ordi .icone-app {
+  min-height: 88px;
+  padding: 10px 6px;
+  border: 2px solid #d5bd98;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #fffdf6, #f4e8d1);
+  box-shadow: 2px 2px 0 rgba(75, 50, 31, 0.15);
+  color: var(--ui-encre);
+  font-weight: bold;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 120ms ease;
+}
+#grille-apps .icone-app:hover, #grille-apps-ordi .icone-app:hover {
+  transform: translateY(-2px);
+  border-color: var(--ui-terracotta);
+}
+#grille-apps .icone-app .icone, #grille-apps-ordi .icone-app .icone { line-height: 1.15; }
+#ecran-accueil, #ordi-accueil {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100%;
+  box-sizing: border-box;
+}
+.accueil-salutation {
+  margin: 8px 8px 18px;
+  text-align: center;
+}
+.accueil-salutation h2 {
+  margin: 0 0 7px;
+  color: var(--ui-bois);
+  font-family: "Courier New", monospace;
+  font-size: 1.15rem;
+}
+.accueil-salutation p {
+  margin: 0;
+  color: #77685b;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+#grille-apps { gap: 10px; padding: 8px 4px; }
+#grille-apps-ordi { gap: 12px; padding: 8px; }
+
+#telephone-glissiere::before {
+  height: 5px;
+  border: 1px solid #b59870;
+  background: #6c523b;
+}
+#btn-accueil:focus-visible { outline-offset: -5px; }
+
+.pet-info-bulle {
+  border-color: var(--ui-bois);
+  border-radius: 5px;
+  background: var(--ui-papier);
+  box-shadow: 3px 3px 0 rgba(50, 35, 22, 0.25);
+}
+.pet-info-bulle::after { background: var(--ui-papier); }
+.pet-info-bulle strong { color: var(--ui-terracotta); }
+
+#mail-barre {
+  padding: 7px 8px;
+  border-bottom: 2px solid #ddc9a7;
+  color: var(--ui-bois);
+  font-family: "Courier New", monospace;
+}
+#mail-onglets { gap: 4px; border-color: #ddc9a7; }
+#mail-onglets button {
+  border-radius: 4px 4px 0 0;
+  color: #77685b;
+  cursor: pointer;
+}
+#mail-onglets button.actif {
+  border-bottom-color: var(--ui-terracotta);
+  background: #f4e5cf;
+  color: var(--ui-encre);
+}
+.mail-ligne {
+  margin: 4px 0;
+  padding: 9px 7px;
+  border: 1px solid #eadcc4;
+  border-radius: 5px;
+  background: #fffdf7;
+}
+.mail-ligne:not(.non-lu) { background: #f5eddf; }
+.mail-ligne.non-lu { border-left: 4px solid var(--ui-terracotta); }
+.mail-apercu, .mail-date, .mail-vide { color: #77685b; }
+.avatar-event { background: #72859a; }
+.avatar-defi { background: var(--ui-terracotta); }
+.avatar-supp { background: var(--ui-sauge); }
+.badge {
+  border: 2px solid var(--ui-papier);
+  background: #b84d3e;
+}
+#mail-detail button, .banque-objectif button, #ecran-bonus button {
+  min-height: 38px;
+  margin: 4px 3px;
+  padding: 7px 11px;
+  border: 2px solid var(--ui-bois);
+  border-radius: 4px;
+  background: var(--ui-sauge);
+  box-shadow: 2px 2px 0 rgba(75, 50, 31, 0.15);
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+}
+#mail-detail button:hover, .banque-objectif button:hover, #ecran-bonus button:hover {
+  background: #52713f;
+}
+
+.banque-carte {
+  border: 3px solid #466a48;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #547c53, #395c48);
+  box-shadow: var(--ui-ombre);
+}
+.banque-carte small { color: #e7eddc; }
+.banque-solde { color: #fff2c6; font-family: "Courier New", monospace; }
+.banque-objectif {
+  border: 2px solid #dfcfad;
+  border-radius: 5px;
+  background: #f7efdf;
+}
+.barre { background: #e3d6bd; }
+#barre-revenus { background: var(--ui-terracotta); }
+#barre-revenus.ok { background: var(--ui-sauge); }
+.operation-jour { color: var(--ui-bois); }
+.operation-jour .plus, .operation.plus .operation-montant { color: #527a48; }
+.operation-jour .moins, .operation.moins .operation-montant { color: #b34e3d; }
+.operation {
+  border: 1px solid #eadcc4;
+  border-left: 4px solid var(--ui-sauge);
+  border-radius: 4px;
+  background: #fffdf7;
+}
+.operation.moins { border-left-color: #bd5a46; }
+.operation-icone { border-radius: 4px; background: #f4e8d1; }
+
+#ordinateur {
+  box-sizing: border-box;
+  border: 4px solid var(--ui-bois);
+  background: var(--ui-papier);
+  box-shadow: 0 0 0 2px rgba(255, 248, 233, 0.7), 0 8px 28px rgba(44, 31, 22, 0.28);
+}
+#ordi-barre-titre {
+  min-height: 42px;
+  box-sizing: border-box;
+  border-bottom: 3px solid #d3aa5b;
+  background: linear-gradient(90deg, #76533a, #9b6845);
+  color: #fff7e6;
+  font-family: "Courier New", monospace;
+  font-weight: bold;
+}
+#ordi-glissiere {
+  top: 4px;
+  background: #f2d58e;
+}
+#ordi-contenu {
+  background: linear-gradient(150deg, #fffaf0, #f3e8d4);
+  color: var(--ui-encre);
+}
+#ordi-contenu h2, #ordi-contenu h3 {
+  color: var(--ui-bois);
+  font-family: "Courier New", monospace;
+}
+#ordi-barre-taches {
+  display: flex;
+  justify-content: center;
+  border-top: 2px solid #d5bd98;
+  background: #ead9b9;
+}
+#ordi-barre-taches button, .parametres-carte button, .parametres-import {
+  min-height: 40px;
+  border: 2px solid var(--ui-bois);
+  border-radius: 4px;
+  background: var(--ui-sauge);
+  box-shadow: 2px 2px 0 rgba(75, 50, 31, 0.15);
+  color: white;
+  font-weight: bold;
+}
+#ordi-barre-taches button:hover, .parametres-carte button:hover, .parametres-import:hover {
+  background: #52713f;
+}
+.parametres-carte {
+  border: 2px solid #ddc9a7;
+  border-radius: 5px;
+  background: #fffdf7;
+  box-shadow: 2px 2px 0 rgba(75, 50, 31, 0.1);
+}
+.parametres-carte small, .stats-economie { color: #77685b; }
+.parametres-reset button { background: #ad5144; }
+.parametres-reset button:hover { background: #8e3f36; }
+.categorie-titre { border-left-color: var(--ui-terracotta); color: var(--ui-bois); }
+.skill-carte.boutique {
+  border: 1px solid #dfcfad;
+  border-left: 5px solid var(--ui-sauge);
+  border-radius: 4px;
+  background: #fffdf7;
+}
+#ordi-skill-detail .quete {
+  border: 1px solid #dfcfad;
+  border-radius: 4px;
+  background: #f7efdf;
+}
+
 .retour { margin-bottom: 8px; }
 
 #ordi-skill-detail .quete {
@@ -446,3 +722,13 @@ body { margin: 0; touch-action: manipulation; }
   font-size: 0.85rem;
 }
 #ordi-skill-detail .quete p { margin: 0 0 4px; }
+
+#ordi-skill-detail .quete {
+  border: 1px solid #dfcfad;
+  border-radius: 4px;
+  background: #f7efdf;
+}
+#ecran-telephone h2, #ecran-telephone h3 {
+  color: var(--ui-bois);
+  font-family: "Courier New", monospace;
+}

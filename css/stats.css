@@ -86,3 +86,49 @@
 
 .stats-records { list-style: none; padding: 0; margin: 0; font-size: 0.85rem; }
 .stats-records li { background: #f6f8fc; border-radius: 6px; padding: 6px 8px; margin-bottom: 4px; }
+
+.stats-tuile {
+  border: 2px solid #3e5a3d;
+  border-radius: 5px;
+  background: linear-gradient(145deg, #648451, #466647);
+  box-shadow: 2px 2px 0 rgba(75, 50, 31, 0.14);
+}
+.stats-barres {
+  border: 1px solid #dfcfad;
+  border-radius: 5px;
+  background: #f7efdf;
+}
+.stats-barre { border-radius: 2px 2px 0 0; background: #bd7047; }
+.stats-barre.vide { background: #d7c7a9; }
+.stats-col.aujourdhui .stats-barre { background: #648451; }
+.stats-jour { color: #77685b; }
+.stats-col.aujourdhui .stats-jour { color: #52713f; }
+.stats-periodes button {
+  border: 2px solid #d5bd98;
+  border-radius: 4px;
+  background: #fffdf7;
+  color: #5a4838;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.stats-periodes button.actif {
+  border-color: #466647;
+  background: #648451;
+  color: #fff;
+  font-weight: bold;
+}
+.stats-vide { color: #77685b; }
+.stats-skill {
+  border: 1px solid #eadcc4;
+  border-left: 5px solid #648451;
+  border-radius: 4px;
+  background: #fffdf7;
+}
+.stats-skill-nb { color: #77685b; }
+.stats-records li {
+  margin-bottom: 5px;
+  padding: 7px 8px;
+  border: 1px solid #eadcc4;
+  border-radius: 4px;
+  background: #fffdf7;
+}

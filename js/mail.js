@@ -476,6 +476,7 @@ function validerMail(id) {
   m.lu = true;
   sauvegarderMails();
   if (!m.skillId) ajouterTransaction(m.objet, m.recompense, { type: m.type });
+  if (!m.skillId) ajouterXpPet("quete");
   if (m.type === "defi") validerTacheAuto("quete-defi");
   retourListe();
 }

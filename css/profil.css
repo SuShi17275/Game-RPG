@@ -75,3 +75,32 @@
 .profil-skill-entete span { flex: none; color: #555; }
 .profil-skill .skill-barre { margin-top: 3px; }
 .profil-skill small { font-size: 0.72rem; }
+
+.profil-global-lettre {
+  border: 3px solid #3d3027;
+  border-radius: 4px;
+  background: #648451;
+  color: #fff0bd;
+  box-shadow: 3px 3px 0 rgba(61, 48, 39, 0.25);
+}
+.radar {
+  border: 3px solid #72523a;
+  border-radius: 4px;
+  background: #28353a;
+  box-shadow: 4px 4px 0 rgba(61, 48, 39, 0.2);
+}
+.radar-anneau, .radar-axe { stroke: #69756e; }
+.radar-rang { fill: #e8d8ae; }
+.radar-forme {
+  fill: rgba(228, 189, 94, 0.35);
+  stroke: #e4bd5e;
+}
+.radar-point { stroke: #28353a; }
+.profil-ligne {
+  border: 1px solid #eadcc4;
+  border-left: 5px solid #648451;
+  border-radius: 4px;
+  background: #fffdf7;
+}
+.profil-ligne small, .profil-skill-entete span { color: #77685b; }
+.profil-details summary { color: #8e5238; }
