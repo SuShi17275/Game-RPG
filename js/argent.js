@@ -1,4 +1,4 @@
-const IMPOT_MENSUEL = 800;
+const IMPOT_MENSUEL = 600;
 const DECOUVERT_AUTORISE = true; // autorise le solde négatif
 const BASE_HISTORIQUE = "game-to-life-historique";
 const VERSION_BASE_HISTORIQUE = 1;

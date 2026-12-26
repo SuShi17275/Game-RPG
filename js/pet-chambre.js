@@ -168,10 +168,17 @@
     bulleInfo.setAttribute("aria-live", "polite");
     bulleInfo.innerHTML =
       "<strong>🐾 Ton compagnon</strong>" +
-      "<p>État : <span id=\"pet-etat\"></span></p>" +
-      "<p>Faim : <span id=\"pet-faim\"></span></p>" +
-      "<p>Énergie : <span id=\"pet-energie\"></span></p>" +
-      "<p>Amitié : <span id=\"pet-amitie\"></span></p>" +
+      "<p>Humeur : <strong id=\"pet-etat\"></strong></p>" +
+      "<div class=\"pet-stat\"><div><span>🥣 Faim</span><strong id=\"pet-faim\"></strong></div>" +
+      "<div id=\"pet-faim-barre\" class=\"pet-stat-barre\" role=\"progressbar\" aria-label=\"Faim\" " +
+      "aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"100\"><span></span></div></div>" +
+      "<div class=\"pet-stat\"><div><span>💤 Énergie</span><strong id=\"pet-energie\"></strong></div>" +
+      "<div id=\"pet-energie-barre\" class=\"pet-stat-barre\" role=\"progressbar\" aria-label=\"Énergie\" " +
+      "aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"100\"><span></span></div></div>" +
+      "<div class=\"pet-stat\"><div><span>💞 Amitié</span><strong id=\"pet-amitie\"></strong></div>" +
+      "<div id=\"pet-amitie-barre\" class=\"pet-stat-barre\" role=\"progressbar\" aria-label=\"Amitié\" " +
+      "aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"0\"><span></span></div></div>" +
+      "<p id=\"pet-besoin\" class=\"pet-besoin\"></p>" +
       "<p class=\"pet-xp-entete\"><strong>Niveau <span id=\"pet-niveau\"></span></strong>" +
       " <span id=\"pet-xp-texte\"></span></p>" +
       "<div id=\"pet-xp-barre\" class=\"pet-xp-barre\" role=\"progressbar\" " +
@@ -180,8 +187,51 @@
       "<p id=\"pet-jeu\"></p>" +
       "<p id=\"pet-gamelle\"></p>" +
       "<p id=\"pet-bonus\"></p>" +
-      "<p id=\"pet-caresser\"></p>";
+      "<p id=\"pet-caresser\"></p>" +
+      "<p id=\"pet-dressage-resume\"></p>" +
+      "<details class=\"pet-collection\"><summary id=\"pet-collection-resume\"></summary>" +
+      "<ul id=\"pet-collection\"></ul></details>" +
+      "<p id=\"pet-derniere-trouvaille\"></p>" +
+      "<button id=\"pet-dressage-lancer\" type=\"button\"></button>";
     zoneObjets.appendChild(bulleInfo);
+    const dialogueDressage = document.createElement("dialog");
+    dialogueDressage.id = "pet-dressage";
+    dialogueDressage.className = "pet-dressage";
+    dialogueDressage.setAttribute("aria-labelledby", "pet-dressage-titre");
+    dialogueDressage.innerHTML =
+      "<header class=\"pet-dressage-entete\">" +
+      "<h2 id=\"pet-dressage-titre\">🎓 Le jeu de mémoire</h2>" +
+      "<button id=\"pet-dressage-fermer\" type=\"button\" aria-label=\"Fermer\">×</button></header>" +
+      "<p id=\"pet-dressage-message\" aria-live=\"polite\">Mémorise les mouvements, puis reproduis-les !</p>" +
+      "<div id=\"pet-dressage-suite\" class=\"pet-dressage-suite\" aria-live=\"polite\">🐾</div>" +
+      "<p id=\"pet-dressage-progression\" class=\"pet-dressage-progression\"></p>" +
+      "<div class=\"pet-dressage-actions\" aria-label=\"Choisir un mouvement\">" +
+      "<button class=\"pet-dressage-mouvement\" type=\"button\" data-mouvement=\"0\" disabled>" +
+      "<span aria-hidden=\"true\">🐾</span> Patte</button>" +
+      "<button class=\"pet-dressage-mouvement\" type=\"button\" data-mouvement=\"1\" disabled>" +
+      "<span aria-hidden=\"true\">🌀</span> Tourne</button>" +
+      "<button class=\"pet-dressage-mouvement\" type=\"button\" data-mouvement=\"2\" disabled>" +
+      "<span aria-hidden=\"true\">✨</span> Hop</button></div>" +
+      "<button id=\"pet-dressage-rejouer\" class=\"cache\" type=\"button\">Nouvelle suite</button>" +
+      "<small>Jusqu'à 3 réussites par jour · XP et amitié, sans dépense.</small>";
+    zoneObjets.appendChild(dialogueDressage);
+    const notificationSouvenir = document.createElement("div");
+    notificationSouvenir.id = "pet-trouvaille-toast";
+    notificationSouvenir.className = "pet-trouvaille-toast cache";
+    notificationSouvenir.setAttribute("role", "status");
+    notificationSouvenir.setAttribute("aria-live", "polite");
+    zoneObjets.appendChild(notificationSouvenir);
+    let minuterieNotificationSouvenir = null;
+    window.addEventListener("pet:souvenir", function(evenement) {
+      notificationSouvenir.textContent =
+        evenement.detail.symbole + " Nouvelle trouvaille : " + evenement.detail.nom + " !";
+      notificationSouvenir.classList.remove("cache");
+      if (minuterieNotificationSouvenir) clearTimeout(minuterieNotificationSouvenir);
+      minuterieNotificationSouvenir = setTimeout(function() {
+        notificationSouvenir.classList.add("cache");
+        minuterieNotificationSouvenir = null;
+      }, 3500);
+    });
 
     const calques = Array.from(zoneObjets.querySelectorAll("img")).map(function(img, ordre) {
       img.draggable = false;
@@ -424,10 +474,18 @@
       return { definition: definition, miroir: false };
     }
 
+    function animationAffichee() {
+      const humeur = typeof window.etatPet === "function" ? window.etatPet() : "";
+      const humeurFragile = ["En détresse", "Affamé", "Épuisé", "Réservé"].indexOf(humeur) !== -1;
+      return animation === "repos" && humeurFragile && petConfig.animations.triste
+        ? "triste"
+        : animation;
+    }
+
     function dessiner() {
       ctx.clearRect(0, 0, largeur, hauteur);
       if (!imagePet.complete || !imagePet.naturalWidth) return;
-      const animationPet = imageAnimation(animation);
+      const animationPet = imageAnimation(animationAffichee());
       const definition = animationPet.definition;
       const largeurFrame = petConfig.taille;
       const hauteurFrame = petConfig.taille;
@@ -500,7 +558,7 @@
 
     function pixelPetOpaque(point) {
       if (!alphaSpritePet) return false;
-      const animationPet = imageAnimation(animation);
+      const animationPet = imageAnimation(animationAffichee());
       const definition = animationPet.definition;
       const dx = Math.round(x - taille / 2);
       const dy = Math.round(y - taille + 3);
@@ -534,6 +592,7 @@
     };
 
     function commencerGlisserPet(evenement) {
+      if (evenement.target.closest("#pet-dressage, .pet-info-bulle")) return;
       if (deplacementPet || deplacementObjet || actionEnCours || evenement.button !== 0) return;
       const point = positionDepuisEvenement(evenement);
       if (!pixelPetOpaque(point)) return;

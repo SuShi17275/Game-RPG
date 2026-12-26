@@ -9,16 +9,32 @@ const GAIN_CARESSER = 20;
 const CHANCE_BONUS = 0.2;
 const DUREE_BONUS_MS = 60 * 60 * 1000;
 const DELAI_TIRAGE_BONUS_MS = 60 * 60 * 1000;
-const PRIX_REPAS_PET = 10;
+const PRIX_REPAS_PET = 5;
 const XP_PET = { queteSkill: 50, quete: 30, tache: 20, nourrir: 5, jouer: 5 };
 const DELAI_MORT_FAIM_MS = 7 * 24 * 60 * 60 * 1000;
 const DELAI_AVERTISSEMENT_MORT_MS = 24 * 60 * 60 * 1000;
+const CHANCE_TROUVAILLE_PET = 0.22;
+const SOUVENIRS_PET = [
+  { id: "plume", nom: "Plume colorée", symbole: "🪶" },
+  { id: "coquillage", nom: "Petit coquillage", symbole: "🐚" },
+  { id: "gland", nom: "Gland porte-bonheur", symbole: "🌰" },
+  { id: "etoile", nom: "Étoile brillante", symbole: "⭐" },
+  { id: "bouton", nom: "Bouton mystérieux", symbole: "🔘" },
+  { id: "cristal", nom: "Cristal de poche", symbole: "💎" }
+];
 
 const etatInitialPet = {
   faim: 100,
   energie: 100,
   amitie: 0,
   xp: 0,
+  jourDressage: null,
+  entrainementsAujourdhui: 0,
+  reussitesDressage: 0,
+  serieDressage: 0,
+  meilleureSerieDressage: 0,
+  souvenirs: [],
+  dernierSouvenir: null,
   faimAZeroDepuis: null,
   dernierAvertissementFaim: null,
   partiesJouees: 0,
@@ -36,6 +52,20 @@ let pet = Object.assign({}, etatInitialPet, lireStockage("pet", {}));
 pet.xp = Number.isSafeInteger(Number(pet.xp)) && Number(pet.xp) >= 0
   ? Number(pet.xp)
   : 0;
+["entrainementsAujourdhui", "reussitesDressage", "serieDressage", "meilleureSerieDressage"]
+  .forEach(function(cle) {
+    pet[cle] = Number.isSafeInteger(Number(pet[cle])) && Number(pet[cle]) >= 0
+      ? Number(pet[cle])
+      : 0;
+  });
+pet.souvenirs = Array.isArray(pet.souvenirs)
+  ? Array.from(new Set(pet.souvenirs.filter(function(id) {
+    return SOUVENIRS_PET.some(function(souvenir) { return souvenir.id === id; });
+  })))
+  : [];
+if (pet.souvenirs.indexOf(pet.dernierSouvenir) === -1) {
+  pet.dernierSouvenir = null;
+}
 delete pet.proprete;
 delete pet.prochainNourrir;
 delete pet.prochainLaver;
@@ -75,6 +105,197 @@ function dateLocale() {
     String(maintenant.getMonth() + 1).padStart(2, "0"),
     String(maintenant.getDate()).padStart(2, "0")
   ].join("-");
+}
+
+const MAX_ENTRAINEMENTS_PAR_JOUR = 3;
+const TOURS_PET = [
+  { nom: "Assis", seuil: 1 },
+  { nom: "Tourne", seuil: 3 },
+  { nom: "Donne la patte", seuil: 6 },
+  { nom: "Pirouette", seuil: 10 }
+];
+const MOUVEMENTS_DRESSAGE = [
+  { nom: "Patte", symbole: "🐾" },
+  { nom: "Tourne", symbole: "🌀" },
+  { nom: "Hop", symbole: "✨" }
+];
+let sessionDressage = 0;
+let minuterieDressage = null;
+let etatPartieDressage = null;
+let dialogueDressage = null;
+
+function reinitialiserCompteurDressage() {
+  const aujourdHui = dateLocale();
+  if (pet.jourDressage !== aujourdHui) {
+    pet.jourDressage = aujourdHui;
+    pet.entrainementsAujourdhui = 0;
+    sauvegarderPet();
+  }
+}
+
+function toursDebloques() {
+  return TOURS_PET.filter(function(tour) {
+    return pet.reussitesDressage >= tour.seuil;
+  });
+}
+
+function trouverSouvenirPet() {
+  const disponibles = SOUVENIRS_PET.filter(function(souvenir) {
+    return pet.souvenirs.indexOf(souvenir.id) === -1;
+  });
+  if (!disponibles.length || Math.random() >= CHANCE_TROUVAILLE_PET) return null;
+  const trouvaille = disponibles[Math.floor(Math.random() * disponibles.length)];
+  pet.souvenirs.push(trouvaille.id);
+  pet.dernierSouvenir = trouvaille.id;
+  return trouvaille;
+}
+
+function annulerPartieDressage() {
+  sessionDressage += 1;
+  if (minuterieDressage) clearTimeout(minuterieDressage);
+  minuterieDressage = null;
+  etatPartieDressage = null;
+}
+
+function ouvrirDressage() {
+  if (!dialogueDressage || dialogueDressage.open) return;
+  reinitialiserCompteurDressage();
+  dialogueDressage.showModal();
+  demarrerPartieDressage();
+}
+
+function demarrerPartieDressage() {
+  if (!dialogueDressage) return;
+  reinitialiserCompteurDressage();
+  const message = dialogueDressage.querySelector("#pet-dressage-message");
+  const suite = dialogueDressage.querySelector("#pet-dressage-suite");
+  const progression = dialogueDressage.querySelector("#pet-dressage-progression");
+  const boutons = dialogueDressage.querySelectorAll(".pet-dressage-mouvement");
+  const rejouer = dialogueDressage.querySelector("#pet-dressage-rejouer");
+  annulerPartieDressage();
+  rejouer.classList.add("cache");
+  suite.classList.remove("pet-dressage-flash");
+  if (pet.entrainementsAujourdhui >= MAX_ENTRAINEMENTS_PAR_JOUR) {
+    message.textContent = "Les 3 entraînements du jour sont faits. Reviens demain !";
+    suite.textContent = "🏅";
+    progression.textContent = "Série record : " + pet.meilleureSerieDressage;
+    boutons.forEach(function(bouton) { bouton.disabled = true; });
+    return;
+  }
+
+  const longueur = Math.min(5, 2 + Math.floor(pet.reussitesDressage / 3));
+  const sequence = Array.from({ length: longueur }, function() {
+    return Math.floor(Math.random() * MOUVEMENTS_DRESSAGE.length);
+  });
+  const session = sessionDressage;
+  etatPartieDressage = { sequence: sequence, index: 0, mode: "memorisation" };
+  boutons.forEach(function(bouton) { bouton.disabled = true; });
+  progression.textContent = "Entraînements : " + pet.entrainementsAujourdhui +
+    "/" + MAX_ENTRAINEMENTS_PAR_JOUR + " · " + longueur + " mouvements";
+
+  function montrerMouvement(index) {
+    if (session !== sessionDressage || !etatPartieDressage) return;
+    if (index >= sequence.length) {
+      etatPartieDressage.mode = "reponse";
+      suite.textContent = "À toi !";
+      message.textContent = "Reproduis la suite dans le bon ordre.";
+      boutons.forEach(function(bouton) { bouton.disabled = false; });
+      return;
+    }
+
+    const mouvement = MOUVEMENTS_DRESSAGE[sequence[index]];
+    message.textContent = "Mémorise la suite… " + (index + 1) + "/" + longueur;
+    suite.textContent = mouvement.symbole;
+    suite.setAttribute("aria-label", mouvement.nom);
+    suite.classList.add("pet-dressage-flash");
+    minuterieDressage = setTimeout(function() {
+      suite.classList.remove("pet-dressage-flash");
+      suite.textContent = "·";
+      minuterieDressage = setTimeout(function() {
+        montrerMouvement(index + 1);
+      }, 180);
+    }, 520);
+  }
+
+  montrerMouvement(0);
+}
+
+function repondreDressage(index) {
+  if (!etatPartieDressage || etatPartieDressage.mode !== "reponse") return;
+  const partie = etatPartieDressage;
+  const message = dialogueDressage.querySelector("#pet-dressage-message");
+  const suite = dialogueDressage.querySelector("#pet-dressage-suite");
+  const progression = dialogueDressage.querySelector("#pet-dressage-progression");
+  const boutons = dialogueDressage.querySelectorAll(".pet-dressage-mouvement");
+  const rejouer = dialogueDressage.querySelector("#pet-dressage-rejouer");
+
+  if (partie.sequence[partie.index] !== index) {
+    pet.serieDressage = 0;
+    sauvegarderPet();
+    partie.mode = "terminee";
+    message.textContent = "Oups, la suite était différente ! On retente ?";
+    suite.textContent = "🐣";
+    boutons.forEach(function(bouton) { bouton.disabled = true; });
+    rejouer.classList.remove("cache");
+    return;
+  }
+
+  partie.index += 1;
+  progression.textContent = "Mouvements réussis : " + partie.index + "/" + partie.sequence.length;
+  if (partie.index < partie.sequence.length) return;
+
+  const anciensTours = toursDebloques().length;
+  pet.entrainementsAujourdhui += 1;
+  pet.reussitesDressage += 1;
+  pet.serieDressage += 1;
+  pet.meilleureSerieDressage = Math.max(pet.meilleureSerieDressage, pet.serieDressage);
+  pet.amitie = Math.min(100, pet.amitie + 5);
+  pet.xp += 15 + partie.sequence.length * 5;
+  sauvegarderPet();
+  afficherPet();
+  partie.mode = "terminee";
+  suite.textContent = "🎉";
+  const toursNouveaux = toursDebloques().slice(anciensTours);
+  message.textContent = toursNouveaux.length
+    ? "Bravo ! Nouveau tour appris : " + toursNouveaux.map(function(tour) { return tour.nom; }).join(", ") + " !"
+    : "Bravo ! +" + (15 + partie.sequence.length * 5) + " XP · +5 amitié";
+  boutons.forEach(function(bouton) { bouton.disabled = true; });
+  rejouer.classList.remove("cache");
+}
+
+function initialiserInterfaceDressage() {
+  const bulle = document.getElementById("pet-info-bulle");
+  dialogueDressage = document.getElementById("pet-dressage");
+  if (!bulle || !dialogueDressage || dialogueDressage.dataset.initialise === "true") return;
+  dialogueDressage.dataset.initialise = "true";
+
+  const boutonOuverture = bulle.querySelector("#pet-dressage-lancer");
+  boutonOuverture.addEventListener("click", function(evenement) {
+    evenement.stopPropagation();
+    ouvrirDressage();
+  });
+  bulle.addEventListener("click", function(evenement) {
+    if (evenement.target.closest("button, summary")) evenement.stopPropagation();
+  });
+  dialogueDressage.addEventListener("click", function(evenement) {
+    evenement.stopPropagation();
+  });
+  dialogueDressage.addEventListener("pointerdown", function(evenement) {
+    evenement.stopPropagation();
+  });
+  dialogueDressage.querySelector("#pet-dressage-fermer").addEventListener("click", function() {
+    dialogueDressage.close();
+  });
+  dialogueDressage.addEventListener("close", function() {
+    annulerPartieDressage();
+    boutonOuverture.focus();
+  });
+  dialogueDressage.querySelector("#pet-dressage-rejouer").addEventListener("click", demarrerPartieDressage);
+  dialogueDressage.querySelectorAll(".pet-dressage-mouvement").forEach(function(bouton) {
+    bouton.addEventListener("click", function() {
+      repondreDressage(Number(bouton.dataset.mouvement));
+    });
+  });
 }
 
 function reinitialiserCompteurGamelle() {
@@ -231,6 +452,7 @@ function caresserPet() {
 
 function traiterActionPet(evenement) {
   const action = evenement.detail && evenement.detail.action;
+  let trouvaille = null;
   if (action === "manger") {
     pet.repasDisponibles = Math.max(0, pet.repasDisponibles - 1);
     pet.faim = Math.min(100, pet.faim + 35);
@@ -243,6 +465,9 @@ function traiterActionPet(evenement) {
     pet.partiesJouees += 1;
     pet.amitie = Math.min(100, pet.amitie + 15);
     pet.energie = Math.max(0, pet.energie - 10);
+    if (pet.faim >= 35 && pet.energie >= 35 && pet.amitie >= 30) {
+      trouvaille = trouverSouvenirPet();
+    }
   } else {
     return;
   }
@@ -255,6 +480,11 @@ function traiterActionPet(evenement) {
   }
   sauvegarderPet();
   afficherPet();
+  if (trouvaille) {
+    window.dispatchEvent(new CustomEvent("pet:souvenir", {
+      detail: { nom: trouvaille.nom, symbole: trouvaille.symbole }
+    }));
+  }
 }
 
 function verifierBonusAleatoire() {
@@ -279,19 +509,52 @@ function bonusActif() {
 }
 
 function etatPet() {
-  if (pet.faim < 25 || pet.amitie < 25) return "Triste";
-  if (pet.energie < 25) return "Fatigué";
-  return "Heureux";
+  if (pet.faim < 15 && pet.energie < 15) return "En détresse";
+  if (pet.faim < 25) return "Affamé";
+  if (pet.energie < 20) return "Épuisé";
+  if (pet.amitie < 20) return "Réservé";
+  if (pet.faim < 45) return "Petit creux";
+  if (pet.energie < 35) return "Fatigué";
+  if (pet.amitie < 35) return "En demande d’attention";
+  if (pet.faim >= 75 && pet.energie >= 75 && pet.amitie >= 65) return "Épanoui";
+  return "Content";
+}
+
+function besoinPet() {
+  if (pet.faim < 20 && pet.energie < 20) return "Il a besoin de manger et de dormir.";
+  if (pet.faim < 30) {
+    return pet.repasDisponibles > 0
+      ? "Il se dirige vers sa gamelle."
+      : "Une portion lui ferait du bien.";
+  }
+  if (pet.energie < 25) return "Il a besoin de repos près de son lit.";
+  if (pet.amitie < 25) return "Une caresse ou une partie lui ferait plaisir.";
+  if (pet.faim < 50) return "Il commence à avoir un petit creux.";
+  if (pet.energie < 45) return "Une sieste lui ferait du bien.";
+  if (pet.amitie < 45) return "Il aimerait passer un peu de temps avec toi.";
+  return "Aucun besoin urgent : profite de sa bonne humeur !";
+}
+
+function afficherBarreStatPet(nom, valeur) {
+  const barre = document.getElementById("pet-" + nom + "-barre");
+  const valeurBornee = Math.max(0, Math.min(100, valeur));
+  barre.setAttribute("aria-valuenow", Math.round(valeurBornee));
+  barre.querySelector("span").style.width = valeurBornee + "%";
+  barre.classList.toggle("pet-stat-bas", valeurBornee < 50);
+  barre.classList.toggle("pet-stat-critique", valeurBornee < 25);
 }
 
 function afficherPet() {
   reinitialiserCompteurGamelle();
   const bulle = document.getElementById("pet-info-bulle");
   if (!bulle) return;
-  bulle.querySelector("#pet-faim").textContent = Math.round(pet.faim) + "%";
-  bulle.querySelector("#pet-energie").textContent = Math.round(pet.energie) + "%";
+  const valeurs = { faim: pet.faim, energie: pet.energie, amitie: pet.amitie };
+  Object.keys(valeurs).forEach(function(nom) {
+    bulle.querySelector("#pet-" + nom).textContent = Math.round(valeurs[nom]) + "%";
+    afficherBarreStatPet(nom, valeurs[nom]);
+  });
   bulle.querySelector("#pet-etat").textContent = etatPet();
-  bulle.querySelector("#pet-amitie").textContent = Math.round(pet.amitie);
+  bulle.querySelector("#pet-besoin").textContent = besoinPet();
   const progressionXp = progressionXpPet();
   bulle.querySelector("#pet-niveau").textContent = progressionXp.niveau;
   bulle.querySelector("#pet-xp-texte").textContent =
@@ -316,6 +579,30 @@ function afficherPet() {
   bulle.querySelector("#pet-caresser").textContent = peutAgir(pet.prochainCaresser)
     ? "Double-clique pour caresser."
     : `Caresser à nouveau dans ${minutesRestantes(pet.prochainCaresser)} min.`;
+  reinitialiserCompteurDressage();
+  const tours = toursDebloques();
+  bulle.querySelector("#pet-dressage-resume").textContent =
+    tours.length ? "Tours appris : " + tours.map(function(tour) { return tour.nom; }).join(" · ")
+      : "Tours à apprendre : Assis";
+  bulle.querySelector("#pet-dressage-lancer").textContent =
+    pet.entrainementsAujourdhui >= MAX_ENTRAINEMENTS_PAR_JOUR
+      ? "🎓 Entraînement terminé pour aujourd'hui"
+      : "🎓 Jouer au jeu de mémoire";
+  const trouvailles = SOUVENIRS_PET.filter(function(souvenir) {
+    return pet.souvenirs.indexOf(souvenir.id) !== -1;
+  });
+  bulle.querySelector("#pet-collection-resume").textContent =
+    "🎒 Petits trésors : " + trouvailles.length + "/" + SOUVENIRS_PET.length;
+  bulle.querySelector("#pet-collection").innerHTML = SOUVENIRS_PET.map(function(souvenir) {
+    const trouve = pet.souvenirs.indexOf(souvenir.id) !== -1;
+    return "<li>" + (trouve ? souvenir.symbole + " " + souvenir.nom : "❔ À découvrir") + "</li>";
+  }).join("");
+  const derniereTrouvaille = SOUVENIRS_PET.find(function(souvenir) {
+    return souvenir.id === pet.dernierSouvenir;
+  });
+  bulle.querySelector("#pet-derniere-trouvaille").textContent = derniereTrouvaille
+    ? "Dernière trouvaille : " + derniereTrouvaille.symbole + " " + derniereTrouvaille.nom
+    : "Joue avec lui pour l’aider à dénicher des petits trésors.";
 }
 
 window.addEventListener("pet:action-terminee", traiterActionPet);
@@ -323,6 +610,7 @@ window.addEventListener("pet:pret", notifierGamelle);
 window.addEventListener("pet:popup-prete", function() {
   afficherPet();
   notifierGamelle();
+  initialiserInterfaceDressage();
 });
 if (document.getElementById("pet-info-bulle")) {
   afficherPet();

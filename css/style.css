@@ -566,6 +566,133 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 .pet-info-bulle::after { background: var(--ui-papier); }
 .pet-info-bulle strong { color: var(--ui-terracotta); }
+.pet-stat { margin: 5px 0; }
+.pet-stat > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pet-stat-barre {
+  height: 7px;
+  overflow: hidden;
+  border: 1px solid var(--ui-bois);
+  border-radius: 999px;
+  background: #e8dfd3;
+}
+.pet-stat-barre span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #6b9b52;
+  transition: width 180ms ease-out, background-color 180ms ease-out;
+}
+.pet-stat-barre.pet-stat-bas span { background: #d3a443; }
+.pet-stat-barre.pet-stat-critique span { background: #bd5548; }
+.pet-info-bulle .pet-besoin {
+  margin: 6px 0;
+  padding-left: 6px;
+  border-left: 2px solid var(--ui-terracotta);
+}
+.pet-collection summary {
+  pointer-events: auto;
+  color: var(--ui-terracotta);
+  cursor: pointer;
+  font-weight: bold;
+}
+.pet-collection ul { margin: 4px 0; padding-left: 18px; }
+.pet-trouvaille-toast {
+  position: fixed;
+  z-index: 2201;
+  bottom: 18px;
+  left: 50%;
+  max-width: min(340px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  padding: 10px 14px;
+  border: 2px solid var(--ui-bois);
+  border-radius: 6px;
+  background: var(--ui-papier);
+  box-shadow: 3px 3px 0 rgba(50, 35, 22, 0.25);
+  color: var(--ui-encre);
+  text-align: center;
+  pointer-events: none;
+}
+#pet-dressage-lancer {
+  pointer-events: auto;
+  width: 100%;
+  margin-top: 5px;
+  padding: 5px;
+  border: 1px solid var(--ui-bois);
+  border-radius: 4px;
+  background: #f4e5cf;
+  color: var(--ui-encre);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pet-dressage {
+  position: fixed;
+  pointer-events: auto;
+  width: min(340px, calc(100vw - 32px));
+  max-height: min(520px, calc(100vh - 32px));
+  box-sizing: border-box;
+  padding: 16px;
+  overflow: auto;
+  border: 3px solid var(--ui-bois);
+  border-radius: 8px;
+  background: var(--ui-papier);
+  box-shadow: 5px 5px 0 rgba(50, 35, 22, 0.3);
+  color: var(--ui-encre);
+  text-align: center;
+}
+.pet-dressage::backdrop { background: rgba(32, 27, 24, 0.65); }
+.pet-dressage-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pet-dressage-entete h2 { margin: 0; font-size: 1.1rem; }
+.pet-dressage-entete button {
+  min-width: 32px;
+  min-height: 32px;
+  border: 1px solid var(--ui-bois);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+#pet-dressage-message { min-height: 2.8em; margin: 14px 0 6px; }
+.pet-dressage-suite {
+  display: grid;
+  min-height: 76px;
+  place-items: center;
+  border: 2px dashed #c9b89d;
+  border-radius: 6px;
+  font-size: 2.5rem;
+}
+.pet-dressage-suite.pet-dressage-flash {
+  border-color: var(--ui-terracotta);
+  background: #f4e5cf;
+  transform: scale(1.04);
+}
+.pet-dressage-progression { min-height: 1.4em; margin: 9px 0; font-size: 0.85rem; }
+.pet-dressage-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pet-dressage-actions button,
+#pet-dressage-rejouer {
+  padding: 8px 4px;
+  border: 1px solid var(--ui-bois);
+  border-radius: 4px;
+  background: #f4e5cf;
+  color: var(--ui-encre);
+  font: inherit;
+  cursor: pointer;
+}
+.pet-dressage-actions button span { display: block; font-size: 1.25rem; }
+.pet-dressage-actions button:disabled { opacity: 0.5; cursor: default; }
+#pet-dressage-rejouer { width: 100%; margin-top: 10px; }
+.pet-dressage small { display: block; margin-top: 12px; color: #77685b; }
+.pet-dressage button:focus-visible { outline: 3px solid var(--ui-terracotta); outline-offset: 2px; }
 
 #mail-barre {
   padding: 7px 8px;
